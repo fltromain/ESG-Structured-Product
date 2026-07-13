@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phoenix Autocall Simulator - Climate Note</title>
+<style>
+  :root{
+    --navy:#1b2a4a; --steel:#5b7395; --paper:#f7f8fa; --ink:#20242c;
+    --green:#2f6b4f; --red:#8c2f2f; --amber:#a3671b; --line:#c9d4e3;
+    --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);
+       font:14px/1.45 'Helvetica Neue',Helvetica,Arial,sans-serif;padding:22px}
+  header{border-bottom:3px solid var(--navy);padding-bottom:10px;margin-bottom:16px;
+         display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px}
+  h1{font-size:19px;color:var(--navy);letter-spacing:.2px}
+  h1 span{color:var(--green)}
+  .tag{font-family:var(--mono);font-size:11px;color:var(--red);border:1px solid var(--red);
+       padding:2px 8px;letter-spacing:.5px}
+  .wrap{display:grid;grid-template-columns:270px 1fr;gap:16px}
+  @media(max-width:860px){.wrap{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1px solid var(--line);padding:14px}
+  .panel h2{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;
+            color:var(--steel);margin-bottom:10px;border-bottom:1px solid var(--line);
+            padding-bottom:5px}
+  label{display:flex;justify-content:space-between;align-items:center;
+        font-size:12.5px;margin:7px 0 2px;color:#444}
+  label b{font-family:var(--mono);color:var(--navy);font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--navy)}
+  button{width:100%;margin-top:12px;padding:9px;border:none;cursor:pointer;
+         background:var(--navy);color:#fff;font-size:13px;letter-spacing:.4px}
+  button:hover{background:#27395f}
+  button.alt{background:#fff;color:var(--navy);border:1.5px solid var(--navy);margin-top:8px}
+  button.alt:hover{background:#eef1f6}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--line);padding:9px 11px}
+  .card .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--steel)}
+  .card .v{font-family:var(--mono);font-size:19px;color:var(--navy);margin-top:2px}
+  .card .v.red{color:var(--red)} .card .v.green{color:var(--green)}
+  canvas{width:100%;background:#fff;border:1px solid var(--line);display:block}
+  /* signature element: the fixing ladder */
+  .ladder{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin-top:12px}
+  .cell{aspect-ratio:1/1.35;border:1px solid var(--line);position:relative;
+        font-family:var(--mono);font-size:9px;display:flex;flex-direction:column;
+        align-items:center;justify-content:center;color:#666;background:#fff}
+  .cell .q{position:absolute;top:2px;left:3px;font-size:8px;color:#aaa}
+  .cell.paid{background:var(--green);border-color:var(--green);color:#fff}
+  .cell.mem{background:#d8e6de;border-color:var(--green);color:var(--green)}
+  .cell.call{background:var(--navy);border-color:var(--navy);color:#fff}
+  .cell.miss{background:#f3dede;border-color:var(--red);color:var(--red)}
+  .cell.off{background:#f1f1f1;color:#ccc}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:#555;margin-top:8px}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
+  .outcome{font-family:var(--mono);font-size:13px;margin-top:10px;padding:8px 10px;
+           border-left:3px solid var(--navy);background:#fff}
+  footer{margin-top:18px;font-size:10.5px;color:#888;max-width:900px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Phoenix Autocall on <span>MSCI Europe Climate PAB</span> - Payoff Simulator</h1>
+    <div style="font-size:12px;color:var(--steel)">5Y - quarterly observations - memory coupons - European protection barrier</div>
+  </div>
+  <div class="tag">EDUCATIONAL - FICTITIOUS NOTE</div>
+</header>
+
+<div class="wrap">
+  <div class="panel">
+    <h2>Product parameters</h2>
+    <label>Coupon / quarter <b id="vC">1.55%</b></label>
+    <input type="range" id="pC" min="0.5" max="3.5" step="0.05" value="1.55">
+    <label>Autocall trigger <b id="vAC">100%</b></label>
+    <input type="range" id="pAC" min="80" max="110" step="1" value="100">
+    <label>Coupon barrier <b id="vCB">70%</b></label>
+    <input type="range" id="pCB" min="50" max="90" step="1" value="70">
+    <label>Protection barrier <b id="vPB">60%</b></label>
+    <input type="range" id="pPB" min="40" max="80" step="1" value="60">
+    <label>First autocall obs. <b id="vFC">4</b></label>
+    <input type="range" id="pFC" min="1" max="12" step="1" value="4">
+    <h2 style="margin-top:14px">Market assumptions</h2>
+    <label>Implied volatility <b id="vV">19%</b></label>
+    <input type="range" id="pV" min="8" max="40" step="0.5" value="19">
+    <label>Risk-free rate <b id="vR">2.3%</b></label>
+    <input type="range" id="pR" min="0" max="6" step="0.1" value="2.3">
+    <label>Dividend yield <b id="vQ">3.2%</b></label>
+    <input type="range" id="pQ" min="0" max="6" step="0.1" value="3.2">
+    <label>Funding spread <b id="vS">0.9%</b></label>
+    <input type="range" id="pS" min="0" max="3" step="0.1" value="0.9">
+    <button id="run">Re-run 20,000 simulations</button>
+    <button id="newpath" class="alt">Draw a new sample path</button>
+  </div>
+
+  <div>
+    <div class="cards">
+      <div class="card"><div class="k">Model value</div><div class="v" id="oPV">-</div></div>
+      <div class="card"><div class="k">P(autocall)</div><div class="v" id="oAC">-</div></div>
+      <div class="card"><div class="k">Expected life</div><div class="v" id="oL">-</div></div>
+      <div class="card"><div class="k">P(capital loss)</div><div class="v red" id="oPL">-</div></div>
+      <div class="card"><div class="k">Avg loss if loss</div><div class="v red" id="oLL">-</div></div>
+    </div>
+    <div class="panel">
+      <h2>Sample path against barriers</h2>
+      <canvas id="chart" width="900" height="330"></canvas>
+      <div class="ladder" id="ladder"></div>
+      <div class="legend">
+        <span><i style="background:var(--green)"></i>Coupon paid</span>
+        <span><i style="background:#d8e6de;border:1px solid var(--green)"></i>Memory catch-up</span>
+        <span><i style="background:var(--navy)"></i>Autocall</span>
+        <span><i style="background:#f3dede;border:1px solid var(--red)"></i>Below coupon barrier</span>
+        <span><i style="background:#f1f1f1"></i>After redemption</span>
+      </div>
+      <div class="outcome" id="outcome"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Black-Scholes Monte Carlo with exact quarterly sampling, seeded PRNG (mulberry32), antithetic variates.
+  Model value discounts at risk-free + funding spread. Personal educational project: not an offer, not investment
+  advice, no real issuer. Index name referenced for identification only.
+</footer>
+
+<script>
+"use strict";
+const NOBS=20, T=5, DT=0.25;
+const $=id=>document.getElementById(id);
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296}}
+function gauss(rng){let u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+
+function params(){return{
+  c:+$("pC").value, ac:+$("pAC").value/100, cb:+$("pCB").value/100,
+  pb:+$("pPB").value/100, fc:+$("pFC").value, vol:+$("pV").value/100,
+  r:+$("pR").value/100, q:+$("pQ").value/100, s:+$("pS").value/100 }}
+
+function labels(){$("vC").textContent=(+$("pC").value).toFixed(2)+"%";
+  $("vAC").textContent=$("pAC").value+"%";$("vCB").textContent=$("pCB").value+"%";
+  $("vPB").textContent=$("pPB").value+"%";$("vFC").textContent=$("pFC").value;
+  $("vV").textContent=$("pV").value+"%";$("vR").textContent=$("pR").value+"%";
+  $("vQ").textContent=$("pQ").value+"%";$("vS").textContent=$("pS").value+"%"}
+
+function simPath(p,rng,zs){ // returns quarterly levels (% of initial)
+  const drift=(p.r-p.q-0.5*p.vol*p.vol)*DT, sd=p.vol*Math.sqrt(DT);
+  let x=0; const lvl=new Array(NOBS);
+  for(let i=0;i<NOBS;i++){x+=drift+sd*(zs?zs[i]:gauss(rng));lvl[i]=Math.exp(x)}
+  return lvl}
+
+// evaluate one path -> {pv, life, called, loss, events[]}
+function evalPath(lvl,p){
+  const df=t=>Math.exp(-(p.r+p.s)*t);
+  let paid=0,pv=0,events=new Array(NOBS).fill("miss");
+  for(let i=0;i<NOBS;i++){
+    const t=(i+1)*DT, last=(i===NOBS-1);
+    if(!last){
+      if(lvl[i]>=p.cb){const n=(i+1)-paid;pv+=n*p.c*df(t);
+        events[i]=n>1?"mem":"paid";paid=i+1}
+      if(i+1>=p.fc && lvl[i]>=p.ac){pv+=100*df(t);events[i]="call";
+        for(let j=i+1;j<NOBS;j++)events[j]="off";
+        return{pv,life:t,called:true,loss:0,events,final:lvl[i]}}
+    }else{
+      if(lvl[i]>=p.cb){const n=NOBS-paid;pv+=n*p.c*df(t);events[i]=n>1?"mem":"paid"}
+      if(lvl[i]>=p.pb){pv+=100*df(t);
+        return{pv,life:T,called:false,loss:0,events,final:lvl[i]}}
+      pv+=100*lvl[i]*df(t);
+      return{pv,life:T,called:false,loss:1-lvl[i],events,final:lvl[i]}}
+  }
+}
+
+function runMC(){
+  const p=params(), N=10000, rng=mulberry32(20260713);
+  let pv=0,called=0,life=0,losses=0,lossSum=0;
+  for(let k=0;k<N;k++){
+    const zs=Array.from({length:NOBS},()=>gauss(rng));
+    for(const sgn of [1,-1]){
+      const lvl=simPath(p,null,zs.map(z=>sgn*z));
+      const r=evalPath(lvl,p);
+      pv+=r.pv;life+=r.life;if(r.called)called++;
+      if(r.loss>0){losses++;lossSum+=r.loss}}}
+  const M=2*N;
+  $("oPV").textContent=(pv/M).toFixed(2)+"%";
+  $("oPV").className="v "+(pv/M>=100?"green":"");
+  $("oAC").textContent=(100*called/M).toFixed(1)+"%";
+  $("oL").textContent=(life/M).toFixed(2)+"y";
+  $("oPL").textContent=(100*losses/M).toFixed(1)+"%";
+  $("oLL").textContent=losses?(100*lossSum/losses).toFixed(0)+"%":"0%";
+}
+
+let pathSeed=7;
+function drawPath(){
+  const p=params(), rng=mulberry32(pathSeed);
+  const lvl=simPath(p,rng), r=evalPath(lvl,p);
+  // chart
+  const cv=$("chart"),ctx=cv.getContext("2d"),W=cv.width,Hc=cv.height;
+  ctx.clearRect(0,0,W,Hc);
+  const all=[1,...lvl], lo=Math.min(0.35,...all)-0.05, hi=Math.max(1.35,...all)+0.05;
+  const X=i=>50+(W-70)*i/NOBS, Y=v=>Hc-30-(Hc-55)*(v-lo)/(hi-lo);
+  ctx.font="11px ui-monospace,monospace";ctx.fillStyle="#888";
+  ctx.strokeStyle="#e3e7ee";
+  for(const g of [0.4,0.6,0.8,1.0,1.2]){if(g<lo||g>hi)continue;
+    ctx.beginPath();ctx.moveTo(50,Y(g));ctx.lineTo(W-20,Y(g));ctx.stroke();
+    ctx.fillText((g*100).toFixed(0)+"%",8,Y(g)+4)}
+  const bar=(v,col,lab)=>{ctx.strokeStyle=col;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(50,Y(v));ctx.lineTo(W-20,Y(v));ctx.stroke();
+    ctx.setLineDash([]);ctx.fillStyle=col;ctx.fillText(lab,W-115,Y(v)-4)};
+  bar(p.ac,"#5b7395","Autocall "+(p.ac*100)+"%");
+  bar(p.cb,"#2f6b4f","Coupon "+(p.cb*100)+"%");
+  bar(p.pb,"#8c2f2f","Protection "+(p.pb*100)+"%");
+  const end=r.called?r.life/DT:NOBS;
+  ctx.strokeStyle="#1b2a4a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(0),Y(1));
+  for(let i=0;i<end;i++)ctx.lineTo(X(i+1),Y(lvl[i]));ctx.stroke();ctx.lineWidth=1;
+  for(let i=0;i<end;i++){ctx.fillStyle="#1b2a4a";
+    ctx.beginPath();ctx.arc(X(i+1),Y(lvl[i]),3,0,7);ctx.fill()}
+  if(r.called){ctx.fillStyle="#1b2a4a";ctx.font="bold 12px Helvetica";
+    ctx.fillText("AUTOCALL",X(end)-30,Y(lvl[end-1])-12)}
+  ctx.fillStyle="#888";ctx.font="11px ui-monospace,monospace";
+  for(let yy=1;yy<=5;yy++)ctx.fillText("Y"+yy,X(yy*4)-8,Hc-10);
+  // ladder
+  const lad=$("ladder");lad.innerHTML="";
+  r.events.forEach((e,i)=>{const d=document.createElement("div");
+    d.className="cell "+e;d.innerHTML=`<span class="q">${i+1}</span>`+
+      (e==="off"?"":`${(lvl[i]*100).toFixed(0)}`);lad.appendChild(d)});
+  // outcome text
+  let txt;
+  if(r.called) txt=`Autocalled at obs. ${end} (year ${r.life}) - redemption 100% of notional plus coupons due. Discounted model value of this path: ${r.pv.toFixed(1)}%.`;
+  else if(r.loss>0) txt=`Held to maturity, final level ${(r.final*100).toFixed(1)}% < protection barrier: capital redeemed at ${(100*r.final).toFixed(1)}%, loss of ${(r.loss*100).toFixed(1)}%.`;
+  else txt=`Held to maturity, final level ${(r.final*100).toFixed(1)}%: capital redeemed at 100%${r.final>=p.cb?" with coupons (memory)":", no final coupon"}.`;
+  $("outcome").textContent=txt;
+}
+
+function refresh(){labels();runMC();drawPath()}
+document.querySelectorAll("input").forEach(el=>el.addEventListener("input",refresh));
+$("run").addEventListener("click",refresh);
+$("newpath").addEventListener("click",()=>{pathSeed=(pathSeed*16807)%2147483647;drawPath()});
+refresh();
+</script>
+</body>
+</html>
